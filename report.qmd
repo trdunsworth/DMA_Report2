@@ -1,0 +1,270 @@
+---
+title: "Lyon County ECC Sample Report"
+author:
+  - name: Tony Dunsworth
+    affiliations:
+      - name: Dunsworth, Mann, and Associates LLC
+        city: Tappahannock
+        state: VA
+    degrees:
+      - MSDA
+      - PhD    
+    role:
+      - conceptualization
+      - methodology 
+date: 2026-12-13
+date-format: iso
+format: 
+    typst:
+        papersize: us-letter
+        margin:
+            x: 1.25in
+            y: 1.25in
+        toc: true
+        toc-depth: 3
+        self-contained: false
+        page-numbering: true
+        lof: true
+        lot: true
+        crossref:
+            lof-title: "Figures"
+            lot-title: "Tables"
+execute:
+  freeze: false
+  echo: false
+---
+
+## Table of Contents
+
+### Executive & Management
+
+- **[Introduction](#introduction)**
+- **[Executive Summary](#executive-summary)**
+  - [Weekly KPI Summary](#weekly-kpi-summary)
+  - [Key Insights](#key-insights)
+
+### Data Quality & Foundations
+
+- **[Data Cleaning](#data-cleaning)**
+  - [Missing Values Analysis](#missing-values-analysis)
+
+### Core Operational Analysis
+
+- **[Exploratory Analysis](#exploratory-analysis)**
+  - [Phone Summary](#phone-summary)
+  - [Call Distribution: Hour by Day of Week](#call-distribution-hour-by-day-of-week)
+  - [Distribution of Service Calls by Shift](#distribution-of-service-calls-by-shift)
+  - [CAD-centric Analyses](#cad-centric-analyses)
+    - [Priority Distribution](#priority-distribution)
+    - [Agency/Discipline Distribution](#agency-distribution)
+    - [Call Reception Distribution](#call-reception-distribution)
+    - [Disposition Codes Analysis](#disposition-codes)
+    - [Problem Type Distribution](#problem-type-top10)
+    - [Call Taker Performance](#call-taker-top10)
+    - [Time on Phone Analysis](#time-on-phone)
+  - [Multi-Week Performance Trends](#multi-week-performance-trends)
+    - [Trend Charts](#trend-charts)
+    - [Dual-Axis Volume & Efficiency](#dual-axis-trends)
+  - [Priority-Level Efficiency Analysis](#priority-level-efficiency-analysis)
+  - [Call Type Complexity Analysis](#call-type-complexity-analysis)
+
+### Strategic Analytics
+
+- **[Advanced Analytics & Strategic Insights](#advanced-analytics--strategic-insights)**
+  - [All Dispatcher Performance Analysis](#all-dispatcher-performance-analysis)
+    - [Automated/CAD-to-CAD/Null Dispatches](#automated-cad-null-summary)
+    - [Workload Distribution](#workload-distribution)
+  - [Staff Development Insights](#staff-development-insights)
+    - [Top Performers](#top-performers-fastest-median-ttd)
+    - [Development Opportunities](#development-opportunities-slowest-median-ttd)
+  - [Automated Recommendations](#automated-recommendations)
+    - [Priority Action Items](#recommendations-output)
+  - [Process Improvement Opportunities](#process-improvement-opportunities)
+
+### Detailed Time Metrics
+
+- **[Summary Statistics and Analyses](#summary-statsitcs-and-analyses)**
+  - [Elapsed Time Summary (Tabbed)](#elapsed-time-summary-tabset)
+    - [Overall](#overall)
+    - [By Agency](#by-agency)
+    - [By Priority](#by-priority)
+
+### Discipline-Specific Analyses
+
+- **[Discipline Analyses](#discipline-analyses)**
+  - [APD Analyses](#apd-analyses)
+    - [Day of Week Distribution](#apd-dow-distribution)
+    - [Hour of Day Distribution](#apd-hour-distribution)
+    - [Call Reception Breakdown](#apd-reception-distribution)
+    - [Problem Type Distribution](#apd-problem-distribution)
+  - [AFD FIRE Analyses](#afd-fire-analyses)
+    - [Day of Week Distribution](#afd-fire-dow-distribution)
+    - [Hour of Day Distribution](#afd-fire-hour-distribution)
+    - [Call Reception Breakdown](#afd-fire-reception-distribution)
+    - [Problem Type Distribution](#afd-fire-problem-distribution)
+  - [AFD EMS Analyses](#afd-ems-analyses)
+    - [Day of Week Distribution](#afd-ems-dow-distribution)
+    - [Hour of Day Distribution](#afd-ems-hour-distribution)
+    - [Call Reception Breakdown](#afd-ems-reception-distribution)
+    - [Problem Type Distribution](#afd-ems-problem-distribution)
+
+### Specialized Call Analyses
+
+- **[Additional Analyses](#additional-analyses)**
+  - [Possible Service Delays](#possible-service-delays)
+
+- **[High-Priority and Critical Calls](#high-priority-and-critical-calls)**
+  - [High-Priority Call Types](#high-priority-call-types)
+  - [High-Priority Response Times](#high-priority-response-times)
+
+- **[E-911 Service Call Analyses](#e-911-service-call-analyses)**
+  - [E-911 Call Response Summary](#e-911-call-response-summary)
+  - [E-911 Call Breakdowns](#e-911-call-breakdowns)
+  - [Non 9-1-1 Call Breakdowns](#non-9-1-1-call-breakdowns)
+
+- **[Topical Analyses](#topical-analyses)**
+  - [Cardiac Arrest Calls Analysis](#cardiac-arrest-calls-analysis)
+  - [Mental Health Analyses](#mental-health-analyses)
+  - [Call Source Unrecorded](#call-source-unrecorded)
+  - [Hybrid Call Takers](#hybrid-call-takers)
+
+### Quality & Anomaly Detection
+
+- **[Outlier Identification](#outlier-identification)**
+  - [Critical Priority Outlier Alerts](#critical-priority-outlier-alerts)
+  - [General Outlier Analysis](#general-outlier-analysis)
+  - [Detailed Outliers Information](#detailed-outliers-information)
+  - [Outlier Impact](#outlier-impact)
+  - [Comparison: Overall vs. Outlier Statistics](#comparison-overall-vs-outlier-statistics)
+
+### Advanced Investigations
+
+- **[Correlation Studies](#correlation-studies)**
+
+- **[Time to Queue and Dispatch Scatter Analysis](#time-to-queue-and-dispatch-scatter-analysis)**
+  - [Overall TTQ vs TTD Relationship](#overall-ttq-vs-ttd-relationship)
+  - [TTQ vs TTD by Discipline](#ttq-vs-ttd-by-discipline)
+  - [TTQ vs TTD by Priority Level](#ttq-vs-ttd-by-priority-level)
+  - [TTQ vs TTD for 9-1-1 Calls](#ttq-vs-ttd-for-9-1-1-calls)
+  - [Key Findings Summary](#key-findings-summary)
+
+### Comparative Analysis
+
+- **[Comparisons](#comparisons)**
+  - [General Comparisons](#general-comparisons)
+  - [Outlier Comparisons](#outlier-comparisons)
+
+### Forecasting
+
+- **[Week Ahead Forecast](#week-ahead-forecast)**
+
+### Synthesis
+
+- **[Conclusion](#conclusion)**
+
+```{r}
+#| label: setup
+#| echo: false
+#| message: false
+#| warning: false
+#| cache: false
+
+# Suppress dbus warnings that can cause preview issues
+suppressWarnings({
+  suppressPackageStartupMessages({
+    library(tidyverse)
+    library(tidymodels)
+    library(devtools)
+    library(remotes)
+    library(ggpubr)
+    library(ggrepel)
+    library(ggraph)
+    library(gt)
+    library(gtExtras)
+    library(GGally)
+    library(rstatix)
+    library(car)
+    library(janitor)
+    library(Hmisc)
+    library(psych)
+    library(corrr)
+    library(ggcorrplot)
+    library(ggthemes)
+    library(ggridges)
+    library(multcomp)
+    library(emmeans)
+    library(RVAideMemoire)
+    library(FactoMineR)
+    library(DescTools)
+    library(nlme)
+    library(funModeling)
+    library(inspectdf)
+    library(dlookr)
+    library(viridis)
+    library(merTools)
+    library(factoextra)
+    library(nortest)
+    library(MASS)
+    library(randtests)
+    library(summarytools)
+    library(report)
+    library(knitr)
+    library(kableExtra)
+    library(patchwork)
+    library(ggradar)
+    library(modelbased)
+    library(parameters)
+    library(performance)
+    library(insight)
+    library(lubridate)
+    library(broom)
+    library(GPfit)
+    library(survival)
+    library(paletteer)
+    library(flextable)
+    library(officer)
+    library(outliers)
+    library(reticulate)
+  })
+})
+```
+
+```{r}
+#| label: dataframes
+#| include: false
+#| cache: false
+
+# =============================================================================
+# USER CONFIGURATION - WEEK SELECTION
+# =============================================================================
+# Choose how to determine which week to analyze:
+#
+# OPTION 1: Automatic (default) - Uses current date to calculate week
+# Set USE_MANUAL_WEEK <- FALSE
+#
+# OPTION 2: Manual - Specify exact week number and year to analyze
+# Set USE_MANUAL_WEEK <- TRUE and set MANUAL_WEEK_NUM and MANUAL_WEEK_YEAR
+
+USE_MANUAL_WEEK <- TRUE           # Set to TRUE to manually specify week
+MANUAL_WEEK_NUM <- 28             # Week humber to analyze (1-52)
+MANUAL_WEEK_YEAR <- 2026          # Year of the week to analyze
+
+# ============================================================================
+# AUTOMATED WEEK CALCULATION AND DATA LOADING
+# ============================================================================
+# This chunk automatically determines which weeks to load based on the report date
+# Report covers: week PRIOR to the week containing the report date
+# Comparison uses: week BEFORE the reporting week
+
+if (USE_MANUAL_WEEK) {
+  # manual mode: use user-specified week
+  cat("=== MANUAL WEEK SELECTION MODE ===\n")
+  cat("Using manually specified week:", MANUAL_WEEK_NUM, "of year", MANUAL_WEEK_YEAR, "\n\n")
+
+  # Set current week values directly from manual input
+  current_week_num <- MANUAL_WEEK_NUM
+  current_year <- MANUAL_WEEK_YEAR
+
+  
+}
+```
