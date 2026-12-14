@@ -265,6 +265,46 @@ if (USE_MANUAL_WEEK) {
   current_week_num <- MANUAL_WEEK_NUM
   current_year <- MANUAL_WEEK_YEAR
 
+  # Calculate the actual start/end dates for display
+  # ISO week 1 is the week containing the first Thursday of the year.
+  jan1 <- as.Date(paste0(MANUAL_WEEK_YEAR, "-01-01"))
+  jan1_dow <- wday(jan1, week_start=7) # 1=Sunday, 7=Saturday
+
+  # Find the first Sunday of ISO week 1
+  days_to_first_sunday <- (7 - jan1_dow + 1) %% 7
+  if (wday(jan1 = days(4 - days_to_first_sunday), week_start=7) == 5) { # Check if Thursday is in the first week
+    first_sunday <- jan1 + days(days_to_first_sunday)
+  } else {
+    first_sunday <- jan1 + days(days_to_first_sunday + 7)
+  }
+
+  current_week_start <- first_sunday + weeks(MANUAL_WEEK_NUM - 1)
+  current_week_end <- current_week_start  days(6)
+
+  # Calculate comparison week (one week before ) - simple arithmetic
+  if (MANUAL_WEEK_NUM > 1) {
+    last_week_num <- MANUAL_WEEK_NUM - 1
+    last_year <- MANUAL_WEEK_YEAR
+  } else {
+    # Week 1 wraps to previous year's last week (usually 52, sometimes 53)
+    last_year <- MANUAL_WEEK_YEAR - 1
+    # check if previous year had 53 weeks
+    dec31_prev <- as.Date(paste0(last_year, "-12-31"))
+    last_week_num <- isoweek(dec31_prev)
+  }
+
+  # Calculate last week dates
+  last_week_start <- current_week_start - weeks(1)
+  last_week_end <- last_week_start + days(6)
+
+  REPORT_DATE <- current_week_end + days(1) # Set report date to day after week ends.
+
+  # Set report week variables for compatibility with other code
+  report_week_start <- current_week_end + days(1) # Report week starts day after current week ends
+  report_week_num <- isoweek(report_week_start + days(3))
+  report_year <- isoyear(report_week_start + days(3))
+
+} else {
   
 }
 ```
