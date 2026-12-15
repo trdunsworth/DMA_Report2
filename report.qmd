@@ -272,14 +272,14 @@ if (USE_MANUAL_WEEK) {
 
   # Find the first Sunday of ISO week 1
   days_to_first_sunday <- (7 - jan1_dow + 1) %% 7
-  if (wday(jan1 = days(4 - days_to_first_sunday), week_start=7) == 5) { # Check if Thursday is in the first week
+  if (wday(jan1 + days(4 - days_to_first_sunday), week_start=7) == 5) { # Check if Thursday is in the first week
     first_sunday <- jan1 + days(days_to_first_sunday)
   } else {
     first_sunday <- jan1 + days(days_to_first_sunday + 7)
   }
 
   current_week_start <- first_sunday + weeks(MANUAL_WEEK_NUM - 1)
-  current_week_end <- current_week_start  days(6)
+  current_week_end <- current_week_start + days(6)
 
   # Calculate comparison week (one week before ) - simple arithmetic
   if (MANUAL_WEEK_NUM > 1) {
@@ -305,6 +305,458 @@ if (USE_MANUAL_WEEK) {
   report_year <- isoyear(report_week_start + days(3))
 
 } else {
-  
+  # Automatic mode: Calculate from today's date
+  REPORT_DATE <- Sys.Date()  # Change this to lock to a specific date if necessary
+  # REPORT_DATE <- as.Date("2026-12-15") # Example: uncomment to use specific date
+
+  # Calculate which week the REPORT_DATE falls into (ISO 8601: weeks start Sunday)
+  report_week_start <- floor_date(REPORT_DATE, "week", week_start = 7) # 7 = Sunday
+  report_week_num <- isoweek(report_week_start)
+  report_year <- year(report_week_start)
+
+  # The week we're reporting on is the week prior to the report week
+  current_week_start <- report_week_start - weeks(1)
+  current_week_end <- current_week_start + days(6)
+  # Use the middle of the week (Wednesday) to get the accurate ISO week number
+  current_week_num <- isoweek(current_week_start + days(3))
+  current_year <- isoyear(current_week_start + days(3))
+
+  # The COMPARISON week is one week before the current week
+  last_week_start <- current_week_start - weeks(1)
+  last_week_end <- last_week_start + days(6)
+  # Use the middle of the week (Wednesday) to get accurate ISO week number
+  last_week_num <- isoweek(last_week_start + days(3))
+  last_year <- isoyear(last_week_start + days(4))
 }
+
+# Store week numbers for use throughout the document
+WEEK_NUMBER <- current_week_num
+WEEK_START_DATE <- current_week_start
+WEEK_END_DATE <- current_week_end
+
+LAST_WEEK_NUMBER <- last_week_num
+LAST_WEEK_START_DATE <- last_week_start
+LAST_WEEK_END_DATE <- last_week_end
+
+# Format dates for display
+WEEK_START_FORMATTED <- format(WEEK_START_DATE, "%d %b")
+WEEK_END_FORMATTED <- format(WEEK_END_DATE, "%d %b")
+
+LAST_WEEK_START_FORMATTED <- format(LAST_WEEK_START_DATE, "%d %b")
+LAST_WEEK_END_FORMATTED <- format(LAST_WEEK_END_DATE, "%d %b")
+
+# ============================================================================
+# DATA FILE LOADING HELPER
+# ============================================================================
+# Function to find and load the correct CSV file for a given week
+load_week_data <- function(week_num, week_year) {
+  # Determine which folder to look in based on the week's year
+  if (week_year >= year(REPORT_DATE)) {
+    # Current or future year - look in data/current_year
+    base_path <- "data/current_year"
+  } else {
+    # Prior year - look in data/prior_year
+    base_path <- "data/prior_year"
+  }
+  
+  # Static file names matching data/current_year: LCECC_WW_incidents.csv (WW = week number)
+  possible_files <- c(
+    file.path(base_path, paste0("LCECC_", week_num, "_incidents.csv"))
+  )
+
+  # Find the first file that exists
+  data_file <- NULL
+  for(file in possible_files) {
+    if(file.exists(file)) {
+      data_file <- file
+      break
+    }
+  }
+  
+  if(is.null(data_file)) {
+    stop("No data file found for week ", week_num, " (", week_year, "). Checked: ", 
+         paste(possible_files, collapse = ", "))
+  }
+  
+  cat("Loading week", week_num, "(", week_year, ") data from:", data_file, "\n")
+  
+  # Load the CSV file
+  df <- tryCatch({
+    if (requireNamespace("vroom", quietly=TRUE)) {
+      as_tibble(vroom::vroom(
+        data_file,
+        col_types=vroom::cols(.default="c"),
+        na=c("", "NA", "NULL"),
+        progress=FALSE
+      ))
+    } else {
+      readr::read_csv(
+        data_file,
+        col_types=readr::cols(.default=readr::col_character()),
+        na=c("", "NA", "NULL"),
+        show_col_types=FALSE
+      )
+    }
+  }, error=function(e) {
+    readr::read_csv(
+      data_file,
+      col_types=readr::cols(.default=readr::col_character()),
+      na=c("", "NA", "NULL"),
+      show_col_types=FALSE
+    )
+  })
+
+   # Validate data loaded
+  if(nrow(df) == 0) {
+    stop("Data file is empty or failed to load: ", data_file)
+  }
+  
+  cat("  Successfully loaded", nrow(df), "rows\n")
+  
+  return(df)
+}
+
+# ============================================================================
+# PHONE DATA FILE LOADING HELPER
+# ============================================================================
+# Function to find and load the correct phone CSV file for a given week
+load_phone_data <- function(week_num, week_year) {
+  # Determine which folder to look in based on the week's year
+  if (week_year >= year(REPORT_DATE)) {
+    # Current or future year - look in data/current_year
+    base_path <- "data/current_year"
+  } else {
+    # Prior year - look in data/prior_year
+    base_path <- "data/prior_year"
+  }
+  
+  # Static file names matching data/current_year: LCECC_WW_hourly_call_counts.csv (WW = week number)
+  possible_files <- c(
+    file.path(base_path, paste0("LCECC_", week_num, "_hourly_call_counts.csv"))
+  )
+  
+  # Find the first file that exists
+  data_file <- NULL
+  for(file in possible_files) {
+    if(file.exists(file)) {
+      data_file <- file
+      break
+    }
+  }
+  
+  if(is.null(data_file)) {
+    warning("No phone data file found for week ", week_num, " (", week_year, "). Checked: ", 
+         paste(possible_files, collapse=", "))
+    return(NULL)
+  }
+  
+  cat("Loading week", week_num, "(", week_year, ") phone data from:", data_file, "\n")
+  
+  # Load the CSV file
+  df <- tryCatch({
+    if (requireNamespace("vroom", quietly=TRUE)) {
+      as_tibble(vroom::vroom(
+        data_file,
+        col_types=vroom::cols(.default="c"),
+        na=c("", "NA", "NULL"),
+        progress=FALSE
+      ))
+    } else {
+      readr::read_csv(
+        data_file,
+        col_types=readr::cols(.default=readr::col_character()),
+        na=c("", "NA", "NULL"),
+        show_col_types=FALSE
+      )
+    }
+  }, error=function(e) {
+    readr::read_csv(
+      data_file,
+      col_types=readr::cols(.default=readr::col_character()),
+      na=c("", "NA", "NULL"),
+      show_col_types=FALSE
+    )
+  })
+  
+  # Validate data loaded
+  if(nrow(df) == 0) {
+    warning("Phone data file is empty or failed to load: ", data_file)
+    return(NULL)
+  }
+  
+  cat("  Successfully loaded", nrow(df), "rows\n")
+  
+  return(df)
+}
+
+# ============================================================================
+# LOAD DATA FOR CURRENT WEEK AND LAST WEEK (CAD DATA)
+# ============================================================================
+cat("\n=== AUTOMATED WEEK CALCULATION ===\n")
+cat("Report Date:", format(REPORT_DATE, "%Y-%m-%d"), "\n")
+cat("Current Week (reporting on):", WEEK_NUMBER, "—", WEEK_START_FORMATTED, "through", WEEK_END_FORMATTED, current_year, "\n")
+cat("Last Week (comparison):", LAST_WEEK_NUMBER, "—", LAST_WEEK_START_FORMATTED, "through", LAST_WEEK_END_FORMATTED, last_year, "\n\n")
+
+# Load current week CAD data
+current_week_event <- load_week_data(current_week_num, current_year)
+
+# Load last week CAD data
+last_week_event <- load_week_data(last_week_num, last_year)
+
+cat("\n=== CAD DATA LOADING COMPLETE ===\n")
+
+# ============================================================================
+# LOAD PHONE DATA FOR CURRENT WEEK AND LAST WEEK
+# ============================================================================
+cat("\n=== LOADING PHONE DATA ===\n")
+
+# Load current week phone data
+current_week_phone <- load_phone_data(current_week_num, current_year)
+
+# Load last week phone data
+last_week_phone <- load_phone_data(last_week_num, last_year)
+
+# Check if phone data loaded successfully
+if (!is.null(current_week_phone)) {
+  cat("Current week phone data loaded:", nrow(current_week_phone), "rows\n")
+} else {
+  cat("Current week phone data not available\n")
+}
+
+if (!is.null(last_week_phone)) {
+  cat("Last week phone data loaded:", nrow(last_week_phone), "rows\n")
+} else {
+  cat("Last week phone data not available\n")
+}
+
+cat("\n=== PHONE DATA LOADING COMPLETE ===\n")
+
+# ============================================================================
+# LOAD LAST 4 WEEKS OF DATA (CAD AND PHONE)
+# ============================================================================
+cat("\n=== LOADING LAST 4 WEEKS DATA ===\n")
+
+# Calculate the 4 weeks prior to the current week
+last_4_weeks_event <- list()
+last_4_weeks_phone <- list()
+
+for (i in 1:4) {
+  # Calculate week number and year for this offset
+  week_offset_start <- current_week_start - weeks(i)
+  week_offset_num <- isoweek(week_offset_start + days(3))
+  week_offset_year <- isoyear(week_offset_start + days(3))
+  
+  cat("Loading week", week_offset_num, "(", week_offset_year, ")\n")
+  
+  # Load CAD data
+  tryCatch({
+    last_4_weeks[[i]] <- load_week_data(week_offset_num, week_offset_year)
+  }, error = function(e) {
+    cat("  Warning: Could not load CAD data for week", week_offset_num, "\n")
+    last_4_weeks[[i]] <- NULL
+  })
+  
+  # Load phone data
+  phone_data <- load_phone_data(week_offset_num, week_offset_year)
+  if (!is.null(phone_data)) {
+    last_4_weeks_phone[[i]] <- phone_data
+  } else {
+    cat("  Warning: Could not load phone data for week", week_offset_num, "\n")
+    last_4_weeks_phone[[i]] <- NULL
+  }
+}
+
+# Combine last 4 weeks CAD data (remove NULLs first)
+last_4_weeks_event <- last_4_weeks_event[!sapply(last_4_weeks_event, is.null)]
+if (length(last_4_weeks_event) > 0) {
+  last_4_weeks_event_combined <- bind_rows(last_4_weeks_event)
+  cat("\nLast 4 weeks CAD data combined:", nrow(last_4_weeks_event_combined), "total rows\n")
+} else {
+  cat("\nWarning: No last 4 weeks CAD data available\n")
+  last_4_weeks_event_combined <- NULL
+}
+
+# Combine last 4 weeks phone data (remove NULLs first)
+last_4_weeks_phone <- last_4_weeks_phone[!sapply(last_4_weeks_phone, is.null)]
+if (length(last_4_weeks_phone) > 0) {
+  last_4_weeks_phone_combined <- bind_rows(last_4_weeks_phone)
+  cat("Last 4 weeks phone data combined:", nrow(last_4_weeks_phone_combined), "total rows\n")
+} else {
+  cat("Warning: No last 4 weeks phone data available\n")
+  last_4_weeks_phone_combined <- NULL
+}
+
+cat("\n=== ALL DATA LOADING COMPLETE ===\n")
+
+# Update title dynamically (since we can't use R in YAML directly)
+DYNAMIC_TITLE <- paste0("Weekly Report: Week ", WEEK_NUMBER, " (", 
+                        WEEK_START_FORMATTED, " through ", WEEK_END_FORMATTED, " ", current_year, ")")
+
+```
+
+```{r}
+#| label: display-week-info
+#| echo: false
+#| output: asis
+
+cat("\n## Week", WEEK_NUMBER, "from", WEEK_START_FORMATTED, "through", WEEK_END_FORMATTED, current_year, "\n\n")
+```
+
+```{r}
+#| label: global-options
+#| include: false
+#| cache: false
+
+# Global knitr options for faster renders and consistent behavior
+knitr::opts_chunk$set(
+  cache = FALSE,          # disable caching to avoid path issues
+  cache.lazy = FALSE,     # avoid lazy loading cache on Windows
+  cache.path = paste0('cache/week-', WEEK_NUMBER, '/'),
+  fig.retina = 1,         # smaller figures in HTML for speed
+  dpi = 96,               # reasonable default DPI for speed
+  dev = 'png',            # faster device for HTML
+  message = FALSE,
+  warning = FALSE
+)
+
+# Reduce noisy dplyr summarise messages
+options(dplyr.summarise.inform = FALSE)
+
+# Precompute a few shared palettes to avoid repeated paletteer calls
+palette_cyan_base <- tryCatch(as.character(paletteer::paletteer_d("ggsci::cyan_material")),
+                              error = function(e) c("#E0F2F1", "#B2DFDB", "#80CBC4", "#4DB6AC", "#26A69A", "#009688", "#00897B", "#00796B", "#00695C", "#004D40"))
+palette_blue_base <- tryCatch(as.character(paletteer::paletteer_d("cartography::blue.pal")),
+                              error = function(e) c("#08306B", "#08519C", "#2171B5", "#4292C6", "#6BAED6", "#9ECAE1", "#C6DBEF", "#DEEBF7"))
+palette_red_base  <- tryCatch(as.character(paletteer::paletteer_d("cartography::red.pal")),
+                              error = function(e) c("#67000D", "#A50F15", "#CB181D", "#EF3B2C", "#FB6A4A", "#FC9272", "#FCBBA1", "#FEE0D2"))
+
+palette_cyan_24 <- grDevices::colorRampPalette(palette_cyan_base)(24)
+palette_blue_24 <- grDevices::colorRampPalette(palette_blue_base)(24)
+palette_red_24  <- grDevices::colorRampPalette(palette_red_base)(24)
+
+# Small helper: safe quantiles/iqr with na.rm
+q90 <- function(x) as.numeric(quantile(x, 0.9, na.rm = TRUE))
+q99 <- function(x) as.numeric(quantile(x, 0.99, na.rm = TRUE))
+iqr_safe <- function(x) IQR(x, na.rm = TRUE)
+```
+
+```{r}
+#| label: flexible-defaults
+#| echo: false
+#| message: false
+#| warning: false
+#| cache: false
+
+flextable::set_flextable_defaults(
+  theme_fun = flextable::theme_booktabs,
+  font.size = 10,
+  padding = 3,
+  borders = officer::fp_border_default()
+)
+
+to_ft <- function(tbl, caption = NULL, header_map = NULL, digits = 2) {
+  df <- as.data.frame(tbl)
+  ft <- flextable::flextable(df)
+  if (!is.null(header_map)) ft <- flextable::set_header_labels(ft, values = header_map)
+  if (nrow(df) > 0) ft <- flextable::bg(ft, i = seq(1, nrow(df), by = 2), bg = "#F5F5F5", part = "body")
+  ft <- flextable::bold(ft, part = "header")
+  ft <- flextable::fontsize(ft, part = "header", size = 9)
+  num_cols <- names(df)[vapply(df, is.numeric, logical(1))]
+  if (length(num_cols) > 0) {
+    ft <- flextable::align(ft, j = num_cols, align = "right", part = "all")
+    ft <- flextable::colformat_num(ft, j = num_cols, digits = digits, big.mark = ",")
+  }
+  if (!is.null(caption)) ft <- flextable::set_caption(ft, caption)
+  flextable::autofit(ft)
+}
+```
+
+## Introduction 
+
+This is a **sample** weekly report for week `r WEEK_NUMBER` covering the period starting `r WEEK_START_FORMATTED` 2026 through `r WEEK_END_FORMATTED` 2026. This report will include different types of analyses that we can provide to your center based on your CAD event and phone data. Each of the analyses we're demonstrating in this 'report' is designed to be pertinent to different levels of operations and management. *The data for this report is synthetic and does not reflect actual events or call volumes for Lyon County, Kansas. Any resemblence to actual events or call volumes is purely coincidental* **However, the geographic information, such as addresses, are actual addresses from [OpenStreetMap](https://www.openstreetmap.org/). This is an open-source, publicly available, geographic dataset.**
+
+```{r}
+#| label: data-processing
+#| echo: false
+#| output: false
+#| catch: true
+
+# Data is now loaded into the dataframes as 'current_week' and 'last_week'
+# This processes the current week's data for the main report
+
+# Use the current week as the primary data frames for this report
+df_event <- current_week_event
+df_phone <- current_week_phone
+df_l_event <- last_week_event
+df_l_phone <- last_week_phone
+
+cat("Processing current week data:", nrow(df_event), "rows\n")
+
+# Use lubridate and across() to efficiently parse all date-time columns
+df_event <- df %>%
+  dplyr::mutate(across(c(call_start_time,
+  incident_start_time,
+  time_phone_pickup,
+  time_call_enters_queue,
+  time_first_unit_assigned,
+  time_unit_enroute,
+  time_unit_arrived,
+  time_last_unit_cleared,
+  time_call_closed,
+  time_phone_disconnect), ymd_hms))
+
+df_event$week_no <- as.factor(df_event$week_no)
+df_event$hour <- as.factor(sprintf("%02d", as.numeric(trimws(df_event$hour))))
+
+# Convert DOW to an ordered factor to respect the sequence of days
+df_event$dow <- factor(
+  df_event$dow,
+  levels = c("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"),
+  ordered = TRUE
+)
+
+# Convert priority to an ordered factor too
+df_event$priority <- ordered(df_event$priority)
+
+# Now repeat most of this for the week prior
+df_l_event <- df_l_event %>%
+  dplyr::mutate(across(c(call_start_time,
+  incident_start_time,
+  time_phone_pickup,
+  time_call_enters_queue,
+  time_first_unit_assigned,
+  time_unit_enroute,
+  time_unit_arrived,
+  time_last_unit_cleared,
+  time_call_closed,
+  time_phone_disconnect), ymd_hms))
+
+df_l_event$week_no <- as.factor(df_l_event$week_no)
+df_l_event$hour <- as.factor(sprintf("%02d", as.numeric(trimws(df_l_event$hour))))
+df_l_event$dow <- factor(df_l_event, levels = c("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"), ordered = TRUE)
+df_l_event$priority <- ordered(df_l_event$priority)
+
+cat("Processing data from last week:", nrow(df_l_event), "rows\n")
+```
+
+For the week reported here, there were a total of `r nrow(df_event)` calls for service.
+
+## Executive Summary
+
+```{r}
+#| label: kpi-calculations
+#| echo: false
+#| message: false
+#| warning:false
+#| cache: true
+
+# Calculate KPIs for current and last week
+# SLA Compliance Calculations based on SLAs for the City of Alexandria Department of Emergency and Customer Communications.
+
+# LAW P1: <= 60s dispatch_queue_seconds
+law_p1_current <- df_event %>% filter(agnecy == "LAW", priority = "1", !is.na(dispatch_queue_seconds))
+law_p1_compliant_current <- law_p1_current  %>% filter(dispatch_queue_seconds <= 60)
+law_p1_sla_current <- ifelse(nrow(law_p1_current) > 0, round((arow(law_p1_compliant_current) / nrow(law_p1_current)) * 100, 1), NA)
+
+
 ```
