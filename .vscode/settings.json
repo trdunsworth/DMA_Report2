@@ -1,12 +1,17 @@
 {
   "positron.r.customBinaries": [
-    "C:\\Program Files\\R\\R-4.6.2\\bin\\x64\\R.exe"
+    "C:\\Program Files\\R\\R-4.6.2\\bin\\x64\\R.exe",
+    "/usr/local/bin/R",
+    "/Library/Frameworks/R.framework/Resources/bin/R"
   ],
   "positron.r.customRootFolders": [
-    "C:\\Users\\tony.dunsworth\\.uvr\\r-versions"
+    "C:\\Users\\tony.dunsworth\\.uvr\\r-versions",
+    "/Users/tdunsworth/.uvr/r-versions"
   ],
-  "positron.r.interpreters.default": "C:\\Program Files\\R\\R-4.6.2\\bin\\x64\\R.exe",
+  "positron.r.interpreters.default": "/Library/Frameworks/R.framework/Resources/bin/R",
   "positron.r.useNativePipe": true,
+  "r.rpath.mac": "/Library/Frameworks/R.framework/Resources/bin/R",
   "r.rpath.windows": "C:\\Program Files\\R\\R-4.6.2\\bin\\x64\\R.exe",
+  "r.rterm.mac": "/Library/Frameworks/R.framework/Resources/bin/R",
   "r.rterm.windows": "C:\\Program Files\\R\\R-4.6.2\\bin\\x64\\R.exe"
 }
