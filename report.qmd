@@ -965,4 +965,122 @@ fire_ems_106_sla_current <- ifelse(
   ),
   NA
 )
+
+fire_ems_last <- df_l_event %>% filter(agency %in% c("EMS", "FIRE"), !is.na(dispatch_queue_seconds))
+fire_ems_64_compliant_last <- fire_ems_last %>% filter(dispatch_queue_seconds <= 64)
+fire_ems_106_compliant_current <- fire_ems_last %>% filter(dispatch_queue_seconds <= 106)
+fire_ems_64_sla_last <- ifelse(
+  nrow(fire_ems_last) > 0,
+  round(
+    (nrow(fire_ems_64_compliant_last) / nrow(fire_ems_last)) * 100, 1
+  ),
+  NA
+)
+fire_ems_106_compliant_last <- ifelse(
+  nrow(fire_ems_last) > 0,
+  round(
+    (nrow(fire_ems_106_compliant_last) / nrow(fire_ems_last)) * 100, 1
+  ),
+  NA
+)
+
+# Overall metrics
+total_calls_current <- nrow(df_event)
+total_calls_last <- nrow(df_l_event)
+mean_pds_current <- mean(df_event$pickup_delay_seconds, na.rm = TRUE)
+mean_pds_last <- mean(df_l_event$pickup_delay_seconds, na.rm = TRUE)
+median_pds_current <- median(df_event$pickup_delay_seconds, na.rm = TRUE)
+median_pds_last <- median(df_l_event$pickup_delay_seconds, na.rm = TRUE)
+mean_pcos_current <- mean(df_event$pre_cad_offset_seconds, na.rm = TRUE)
+mean_pcos_last <- mean(df_l_event$pre_cad_offset_seconds, na.rm = TRUE)
+median_pcos_current <- median(df_event$pre_cad_offset_seconds, na.rm = TRUE)
+median_pcos_last <- median(df_l_event$pre_cad_offset_seconds, na.rm = TRUE)
+mean_is_current <- mean(df_event$interview_seconds, na.rm = TRUE)
+mean_is_last <- mean(df_l_event$interview_seconds, na.rm = TRUE)
+median_is_current <- median(df_event$interview_seconds, na.rm = TRUE)
+median_is_last <- median(df_l_event$interview_seconds, na.rm = TRUE)
+mean_dqs_current <- mean(df_event$dispatch_queue_seconds, na.rm = TRUE)
+mean_dqs_last <- mean(df_l_event$dispatch_queue_seconds, na.rm = TRUE)
+median_dqs_current <- median(df_event$dispatch_queue_seconds, na.rm = TRUE)
+median_dqs_last <- median(df_l_event$dispatch_queue_seconds, na.rm = TRUE)
+mean_pds_current <- mean(df_event$phone_duration_seconds, na.rm = TRUE)
+mean_pds_last <- mean(df_l_event$phone_duration_seconds, na.rm = TRUE)
+median_pds_current <- median(df_event$phone_duration_seconds, na.rm = TRUE)
+median_pds_last <- median(df_l_event$phone_duration_seconds, na.rm = TRUE)
+
+df_event <- df_event %>% dplyr::mutate(processing_seconds = rowSums(pick(pickup_delay_seconds, pre_cad_offset_seconds, interivew_seconds, dispatch_queue_seconds)), na.rm = TRUE)
+df_l_event <- df_l_event %>% dplyr::mutate(processing_seconds = rowSums(pick(pickup_delay_seconds, pre_cad_offset_seconds, interivew_seconds, dispatch_queue_seconds)), na.rm = TRUE)
+
+mean_ps_current <- mean(df_event$processing_seconds, na.rm = TRUE)
+mean_ps_last <- mean(df_event$processing_seconds, na.rm = TRUE)
+median_ps_current <- median(df_event$processing_seconds, na.rm = TRUE)
+median_ps_last <- median(df_l_event$processing_seconds, na.rm = TRUE)
+
+# Calculate changes
+event_volume_change <- total_calls_current - total_calls_last
+event_volume_pct <- round((event_volume_change / total_calls_last) * 100, 2)
+is_mean_change <- mean_is_current - mean_is_last
+is_mean_pct <- round((is_mean_change / mean_is_last) * 100, 2)
+is_med_change <- median_is_current - median_is_last
+is_med_pct <- round((is_med_change / median_is_last) * 100, 2)
+dqs_mean_change <- mean_dqs_current - mean_dqs_last
+dqs_mean_pct <- round((dqs_mean_change / mean_dqs_last) * 100, 2)
+dqs_med_change <- median_dqs_current - median_dqs_last
+dqs_med_pct <- round((dqs_med_change / median_dqs_last) * 100, 2)
+phone_mean_change <- mean_pds_current - mean_pds_last
+phone_mean_pct <- round((phone_mean_change / mean_pds_last) * 100, 2)
+phone_med_change <- median_pds_current - median_pds_last
+phone_med_pct <- round((phone_med_change / median_pds_last) * 100, 2)
+proc_mean_change <- mean_ps_current - mean_ps_last
+proc_mean_pct <- round((proc_mean_change - mean_ps_last) * 100, 2)
+proc_med_change <- median_ps_current - median_ps_last
+proc_med_pct <- round((proc_med_change / median_ps_last) * 100, 2)
+
+# Helper function for trend indicators
+trend_indicator <- function(value, threshold_good = 0, threshold_warning = 5, lower_is_better = TRUE) {
+  if (is.na(value)) return("—")
+  if (lower_is_better) {
+    if (value <= threshold_good) return("✓")
+    if (value <= threshold_warning) return("⚠")
+    return("✗")
+  } else {
+    if (value >= threshold_good) return("✓")
+    if (value >= threshold_warning) return("⚠")
+    return("✗")
+  }
+}
+
+# SLA status indicators
+law_p1_status <- ifelse(!is.na(law_p1_sla_current), 
+                        ifelse(law_p1_sla_current >= 90, "✓", 
+                               ifelse(law_p1_sla_current >= 85, "⚠", "✗")), 
+                        "—")
+law_p2_status <- ifelse(!is.na(law_p2_sla_current), 
+                        ifelse(law_p2_sla_current >= 85, "✓", 
+                               ifelse(law_p2_sla_current >= 80, "⚠", "✗")), 
+                        "—")
+fire_ems_64_status <- ifelse(!is.na(fire_ems_64_sla_current), 
+                              ifelse(fire_ems_64_sla_current >= 90, "✓", 
+                                     ifelse(fire_ems_64_sla_current >= 85, "⚠", "✗")), 
+                              "—")
+fire_ems_106_status <- ifelse(!is.na(fire_ems_106_sla_current), 
+                               ifelse(fire_ems_106_sla_current >= 95, "✓", 
+                                      ifelse(fire_ems_106_sla_current >= 90, "⚠", "✗")), 
+                               "—")
+
+# -----------------------------------------------------------------------------
+# Phone (9-1-1) Answer Time Metrics Integration for Exec Summary
+# Standards: 90% answered <= 15s, 95% answered <= 20s
+# Computer current week, last week, and rolling 4-week average for foundation
+# -----------------------------------------------------------------------------
+
+compute_phone_week_metrics <- function(df_phone) {
+  if (is.null(df_phone)) return(NULL)
+    df_phone <- df_phone %>% dplyr::mutate(hour_start = suppressWarnings(mdy_hm(hour_start)))
+    num_cols <- setdiff(names(df_phone), c("hour_start", "hour_of_day"))
+    df_phone[num_cols] <- lapply(df_phone[num_cols], function(x) suppressWarnings(as.numeric(x)))
+    911_answered <- sum(df_phone$nine_one_one_received, na.rm = TRUE)
+    if (911_answered <= 0) return(NULL)
+    911_within_15 <- round(sum(df_phone$nine_one_one_answered_15s_pct, na.rm = TRUE) / nrow(df_phone) * 100, 2)
+}
 ```
