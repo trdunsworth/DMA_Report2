@@ -23,7 +23,7 @@ format:
         toc: true
         toc-depth: 3
         self-contained: false
-        page-numbering: true
+        # page-numbering: true
         lof: true
         lot: true
         crossref:
@@ -601,11 +601,11 @@ for (i in 1:4) {
   # Load CAD data
   tryCatch(
     {
-      last_4_weeks[[i]] <- load_week_data(week_offset_num, week_offset_year)
+      last_4_weeks_event[[i]] <- load_week_data(week_offset_num, week_offset_year)
     },
     error = function(e) {
       cat("  Warning: Could not load CAD data for week", week_offset_num, "\n")
-      last_4_weeks[[i]] <- NULL
+      last_4_weeks_event[[i]] <- NULL
     }
   )
 
@@ -719,7 +719,7 @@ palette_cyan_base <- tryCatch(
   }
 )
 palette_blue_base <- tryCatch(
-  as.character(paletteer::paletteer_d("cartography::blue.pal")),
+  as.character(cartography::carto.pal("blue.pal")),
   error = function(e) {
     c(
       "#08306B",
@@ -734,7 +734,7 @@ palette_blue_base <- tryCatch(
   }
 )
 palette_red_base <- tryCatch(
-  as.character(paletteer::paletteer_d("cartography::red.pal")),
+  as.character(cartography::carto.pal("red.pal")),
   error = function(e) {
     c(
       "#67000D",
@@ -828,7 +828,7 @@ df_l_phone <- last_week_phone
 cat("Processing current week data:", nrow(df_event), "rows\n")
 
 # Use lubridate and across() to efficiently parse all date-time columns
-df_event <- df %>%
+df_event <- df_event %>%
   dplyr::mutate(across(
     c(
       call_start_time,
@@ -847,6 +847,17 @@ df_event <- df %>%
 
 df_event$week_no <- as.factor(df_event$week_no)
 df_event$hour <- as.factor(sprintf("%02d", as.numeric(trimws(df_event$hour))))
+
+# Convert numeric columns
+numeric_cols <- c(
+  "pickup_delay_seconds", "pre_cad_offset_seconds", "interview_seconds",
+  "dispatch_queue_seconds", "phone_duration_seconds",
+  "turnout_seconds", "travel_seconds", "on_scene_seconds", "closeout_seconds",
+  "total_elapsed_seconds"
+)
+# Only convert columns that exist
+existing_numeric_cols <- intersect(numeric_cols, names(df_event))
+df_event[existing_numeric_cols] <- lapply(df_event[existing_numeric_cols], function(x) suppressWarnings(as.numeric(x)))
 
 # Convert DOW to an ordered factor to respect the sequence of days
 df_event$dow <- factor(
@@ -881,8 +892,13 @@ df_l_event$hour <- as.factor(sprintf(
   "%02d",
   as.numeric(trimws(df_l_event$hour))
 ))
+
+# Convert numeric columns for last week
+existing_numeric_cols <- intersect(numeric_cols, names(df_l_event))
+df_l_event[existing_numeric_cols] <- lapply(df_l_event[existing_numeric_cols], function(x) suppressWarnings(as.numeric(x)))
+
 df_l_event$dow <- factor(
-  df_l_event,
+  df_l_event$dow,
   levels = c("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"),
   ordered = TRUE
 )
@@ -899,7 +915,7 @@ For the week reported here, there were a total of `r nrow(df_event)` calls for s
 #| label: kpi-calculations
 #| echo: false
 #| message: false
-#| warning:false
+#| warning: false
 #| cache: true
 
 # Calculate KPIs for current and last week
@@ -907,7 +923,7 @@ For the week reported here, there were a total of `r nrow(df_event)` calls for s
 
 # LAW P1: <= 60s dispatch_queue_seconds
 law_p1_current <- df_event %>%
-  filter(agnecy == "LAW", priority = "1", !is.na(dispatch_queue_seconds))
+  filter(agency == "LAW", priority == "1", !is.na(dispatch_queue_seconds))
 law_p1_compliant_current <- law_p1_current %>%
   filter(dispatch_queue_seconds <= 60)
 law_p1_sla_current <- ifelse(
@@ -954,7 +970,7 @@ fire_ems_106_compliant_current <- fire_ems_current %>%
   filter(dispatch_queue_seconds <= 106)
 fire_ems_64_sla_current <- ifelse(
   nrow(fire_ems_current) > 0,
-  round((nrow(fire_ems_compliant_current) / nrow(fire_ems_current)) * 100, 1),
+  round((nrow(fire_ems_64_compliant_current) / nrow(fire_ems_current)) * 100, 1),
   NA
 )
 fire_ems_106_sla_current <- ifelse(
@@ -968,7 +984,7 @@ fire_ems_106_sla_current <- ifelse(
 
 fire_ems_last <- df_l_event %>% filter(agency %in% c("EMS", "FIRE"), !is.na(dispatch_queue_seconds))
 fire_ems_64_compliant_last <- fire_ems_last %>% filter(dispatch_queue_seconds <= 64)
-fire_ems_106_compliant_current <- fire_ems_last %>% filter(dispatch_queue_seconds <= 106)
+fire_ems_106_compliant_last <- fire_ems_last %>% filter(dispatch_queue_seconds <= 106)
 fire_ems_64_sla_last <- ifelse(
   nrow(fire_ems_last) > 0,
   round(
@@ -976,7 +992,7 @@ fire_ems_64_sla_last <- ifelse(
   ),
   NA
 )
-fire_ems_106_compliant_last <- ifelse(
+fire_ems_106_sla_last <- ifelse(
   nrow(fire_ems_last) > 0,
   round(
     (nrow(fire_ems_106_compliant_last) / nrow(fire_ems_last)) * 100, 1
@@ -1008,11 +1024,11 @@ mean_pds_last <- mean(df_l_event$phone_duration_seconds, na.rm = TRUE)
 median_pds_current <- median(df_event$phone_duration_seconds, na.rm = TRUE)
 median_pds_last <- median(df_l_event$phone_duration_seconds, na.rm = TRUE)
 
-df_event <- df_event %>% dplyr::mutate(processing_seconds = rowSums(pick(pickup_delay_seconds, pre_cad_offset_seconds, interivew_seconds, dispatch_queue_seconds)), na.rm = TRUE)
-df_l_event <- df_l_event %>% dplyr::mutate(processing_seconds = rowSums(pick(pickup_delay_seconds, pre_cad_offset_seconds, interivew_seconds, dispatch_queue_seconds)), na.rm = TRUE)
+df_event <- df_event %>% dplyr::mutate(processing_seconds = rowSums(pick(pickup_delay_seconds, pre_cad_offset_seconds, interview_seconds, dispatch_queue_seconds), na.rm = TRUE))
+df_l_event <- df_l_event %>% dplyr::mutate(processing_seconds = rowSums(pick(pickup_delay_seconds, pre_cad_offset_seconds, interview_seconds, dispatch_queue_seconds), na.rm = TRUE))
 
 mean_ps_current <- mean(df_event$processing_seconds, na.rm = TRUE)
-mean_ps_last <- mean(df_event$processing_seconds, na.rm = TRUE)
+mean_ps_last <- mean(df_l_event$processing_seconds, na.rm = TRUE)
 median_ps_current <- median(df_event$processing_seconds, na.rm = TRUE)
 median_ps_last <- median(df_l_event$processing_seconds, na.rm = TRUE)
 
@@ -1032,7 +1048,7 @@ phone_mean_pct <- round((phone_mean_change / mean_pds_last) * 100, 2)
 phone_med_change <- median_pds_current - median_pds_last
 phone_med_pct <- round((phone_med_change / median_pds_last) * 100, 2)
 proc_mean_change <- mean_ps_current - mean_ps_last
-proc_mean_pct <- round((proc_mean_change - mean_ps_last) * 100, 2)
+proc_mean_pct <- round((proc_mean_change / mean_ps_last) * 100, 2)
 proc_med_change <- median_ps_current - median_ps_last
 proc_med_pct <- round((proc_med_change / median_ps_last) * 100, 2)
 
@@ -1076,11 +1092,117 @@ fire_ems_106_status <- ifelse(!is.na(fire_ems_106_sla_current),
 
 compute_phone_week_metrics <- function(df_phone) {
   if (is.null(df_phone)) return(NULL)
-    df_phone <- df_phone %>% dplyr::mutate(hour_start = suppressWarnings(mdy_hm(hour_start)))
-    num_cols <- setdiff(names(df_phone), c("hour_start", "hour_of_day"))
-    df_phone[num_cols] <- lapply(df_phone[num_cols], function(x) suppressWarnings(as.numeric(x)))
-    911_answered <- sum(df_phone$nine_one_one_received, na.rm = TRUE)
-    if (911_answered <= 0) return(NULL)
-    911_within_15 <- round(sum(df_phone$nine_one_one_answered_15s_pct, na.rm = TRUE) / nrow(df_phone) * 100, 2)
+  
+  df_phone <- df_phone %>% 
+    dplyr::mutate(hour_start = suppressWarnings(mdy_hm(hour_start)))
+  
+  num_cols <- setdiff(names(df_phone), c("hour_start", "hour_of_day"))
+  df_phone[num_cols] <- lapply(df_phone[num_cols], function(x) suppressWarnings(as.numeric(x)))
+  
+  n_911_answered <- sum(df_phone$nine_one_one_received, na.rm = TRUE)
+  if (n_911_answered <= 0) return(NULL)
+  
+  n_911_within_15 <- sum(df_phone$nine_one_one_answered_15s_pct, na.rm = TRUE)
+  n_911_within_20 <- sum(df_phone$nine_one_one_answered_20s_pct, na.rm = TRUE)
+
+  tibble(
+    n_911_answered = n_911_answered,
+    n_911_within_15 = n_911_within_15,
+    n_911_within_20 = n_911_within_20,
+    pct15 = round((n_911_within_15 / n_911_answered) * 100, 1),
+    pct20 = round((n_911_within_20 / n_911_answered) * 100, 1)
+  )
 }
+
+phone_current_metrics <- compute_phone_week_metrics(current_week_phone)
+phone_last_metrics <- compute_phone_week_metrics(last_week_phone)
+
+# Rolling 4-week (prior weeks only) for baseline
+phone_rolling_prior4 <- NA_real_
+phone_rolling_prior4_20 <- NA_real_
+if (!is.null(last_4_weeks_phone_combined)) {
+  prior4metrics <- last_4_weeks_phone_combined %>% dplyr::mutate(hour_start = suppressWarnings(mdy_hm(hour_start)))
+  num_cols <- setdiff(names(prior4metrics), c("hour_start", "hour_of_day"))
+  prior4metrics[num_cols] <- lapply(prior4metrics[num_cols], function(x) suppressWarnings(as.numeric(x)))
+  n_911_answered4 <- sum(prior4metrics$nine_one_one_received, na.rm = TRUE)
+  n_911_within_15_4 <- sum(prior4metrics$nine_one_one_answered_15s_pct, na.rm = TRUE)
+  n_911_within_20_4 <- sum(prior4metrics$nine_one_one_answered_20s_pct, na.rm = TRUE)
+  
+  phone_rolling_prior4 <- ifelse(n_911_answered4 > 0, round((n_911_within_15_4 / n_911_answered4) * 100, 1), NA_real_)
+  phone_rolling_prior4_20 <- ifelse(n_911_answered4 > 0, round((n_911_within_20_4 / n_911_answered4) * 100, 1), NA_real_)
+}
+
+# Status indicators for phone compliance
+phone_status_15 <- ifelse(!is.null(phone_current_metrics),
+                          ifelse(phone_current_metrics$pct15 >= 90, "✓",
+                                 ifelse(phone_current_metrics$pct15 >= 85, "⚠", "✗")),"—")
+phone_status_20 <- ifelse(!is.null(phone_current_metrics),
+                          ifelse(phone_current_metrics$pct20 >= 95, "✓",
+                                 ifelse(phone_current_metrics$pct20 >= 90, "⚠", "✗")),"—")
+```
+
+### Weekly KPI Summary
+
+```{r}
+#| label: kpi-summary-table
+#| echo: false
+#| message: false
+#| warning: false
+
+kpi_summary <- tibble(
+  Metric = c(
+    "Total Call Volume",
+    "Mean Time to Queue (s)",
+    "Median Time to Queue (s)",
+    "Mean Time to Dispatch (s)",
+    "Median Time to Dispatch (s)",
+    "Mean Phone Time (s)",
+    "Median Phone Time (s)",
+    "Mean Processing Time (s)",
+    "Median Processing Time (s)",
+    "LAW P1 SLA (<=60s)",
+    "LAW P2 SLA (<=120s)",
+    "FIRE/EMS SLA (<=64s)",
+    "FIRE/EMS SLA (<=106s)",
+    "9-1-1 <= 15s (>=90%)",
+    "9-1-1 <= 20s (>=95%)"
+  ),
+  Current_Week = c(
+    format(total_calls_current, big.mark = ","),
+    round(mean_is_current, 1),
+    round(median_is_current, 1),
+    round(mean_dqs_current, 1),
+    round(median_dqs_current, 1),
+    round(mean_pds_current, 1),
+    round(median_pds_current, 1),
+    round(mean_ps_current, 1),
+    round(median_ps_current, 1),
+    paste0(law_p1_sla_current, "%"),
+    paste0(law_p2_sla_current, "%"),
+    paste0(fire_ems_64_sla_current, "%"),
+    paste0(fire_ems_106_sla_current, "%"),
+    ifelse(!is.null(phone_current_metrics), paste0(phone_current_metrics$pct15, "%"), "-"),
+    ifelse(!is.null(phone_current_metrics), paste0(phone_current_metrics$pct20, "%"), "-")
+  ),
+  Prior_Week = c(
+    format(total_calls_last, big.mark = ","),
+    round(mean_is_last, 1),
+    round(median_is_last, 1),
+    round(mean_dqs_last, 1),
+    round(median_dqs_last, 1),
+    round(mean_pds_last, 1),
+    round(median_pds_last, 1),
+    round(mean_ps_last, 1),
+    round(median_ps_last, 1),
+    paste0(law_p1_sla_last, "%"),
+    paste0(law_p2_sla_last, "%"),
+    paste0(fire_ems_64_sla_last, "%"),
+    paste0(fire_ems_106_sla_last, "%"),
+    ifelse(!is.null(phone_last_metrics), paste0(phone_last_metrics$pct15, "%"), "-"),
+    ifelse(!is.null(phone_last_metrics), paste0(phone_last_metrics$pct20, "%"), "-")
+  ),
+  Change = c(
+    paste0(ifelse(event_volume_change >= 0, "+", ""), event_volume_change, " (", ifelse(event_volume_pct >= 0, "+" ""), event_volume_pct, "%)"),
+  )
+)
 ```

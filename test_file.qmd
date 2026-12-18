@@ -620,9 +620,9 @@ options(dplyr.summarise.inform = FALSE)
 # Precompute a few shared palettes to avoid repeated paletteer calls
 palette_cyan_base <- tryCatch(as.character(paletteer::paletteer_d("ggsci::cyan_material")),
                               error = function(e) c("#E0F2F1", "#B2DFDB", "#80CBC4", "#4DB6AC", "#26A69A", "#009688", "#00897B", "#00796B", "#00695C", "#004D40"))
-palette_blue_base <- tryCatch(as.character(paletteer::paletteer_d("cartography::blue.pal")),
+palette_blue_base <- tryCatch(as.character(cartography::carto.pal("blue.pal")),
                               error = function(e) c("#08306B", "#08519C", "#2171B5", "#4292C6", "#6BAED6", "#9ECAE1", "#C6DBEF", "#DEEBF7"))
-palette_red_base  <- tryCatch(as.character(paletteer::paletteer_d("cartography::red.pal")),
+palette_red_base  <- tryCatch(as.character(cartography::carto.pal("red.pal")),
                               error = function(e) c("#67000D", "#A50F15", "#CB181D", "#EF3B2C", "#FB6A4A", "#FC9272", "#FCBBA1", "#FEE0D2"))
 
 palette_cyan_24 <- grDevices::colorRampPalette(palette_cyan_base)(24)
@@ -5047,7 +5047,7 @@ barHour_EMS <- df_ems |> ggplot(aes(x = Hour, fill = Hour)) +
     geom_bar() +
     {
         ems_base_cols <- tryCatch({
-            as.character(paletteer::paletteer_d("cartography::green.pal"))
+            as.character(cartography::carto.pal("green.pal"))
         }, error = function(e) {
             c("#00441B", "#006D2C", "#238B45", "#41AE76", "#66C2A4", "#99D8C9", "#C7E9C0", "#E5F5E0")
         })
