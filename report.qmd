@@ -1202,7 +1202,206 @@ kpi_summary <- tibble(
     ifelse(!is.null(phone_last_metrics), paste0(phone_last_metrics$pct20, "%"), "-")
   ),
   Change = c(
-    paste0(ifelse(event_volume_change >= 0, "+", ""), event_volume_change, " (", ifelse(event_volume_pct >= 0, "+" ""), event_volume_pct, "%)"),
+    paste0(ifelse(event_volume_change >= 0, "+", ""), event_volume_change, " (", ifelse(event_volume_pct >= 0, "+", ""), event_volume_pct, "%)"),
+    paste0(ifelse(is_mean_change >= 0, "+", ""), round(is_mean_change, 1), " (", ifelse(is_mean_pct >= 0, "+", ""), is_mean_pct, "%)"),
+    paste0(ifelse(is_med_change >= 0, "+", ""), round(is_med_change, 1), " (", ifelse(is_med_pct >= 0, "+", ""), is_med_pct, "%)"),
+    paste0(ifelse(dqs_mean_change >= 0, "+", ""), round(dqs_mean_change, 1), " (", ifelse(dqs_mean_pct >= 0, "+", ""), dqs_mean_pct, "%)"),
+    paste0(ifelse(dqs_med_change >= 0, "+", ""), round(dqs_med_change, 1), " (", ifelse(dqs_med_pct >= 0, "+", ""), dqs_med_pct, "%)"),
+    paste0(ifelse(phone_mean_change >= 0, "+", ""), round(phone_mean_change, 1), " (", ifelse(phone_mean_pct >= 0, "+", ""), phone_mean_pct, "%)"),
+    paste0(ifelse(phone_med_change >= 0, "+", ""), round(phone_med_change, 1), " (", ifelse(phone_med_pct >= 0, "+", ""), phone_med_pct, "%)"),
+    paste0(ifelse(proc_mean_change >= 0, "+", ""), round(proc_mean_change, 1), " (",ifelse(proc_mean_pct >= 0, "+", ""), proc_mean_pct, "%)"),
+    paste0(ifelse(proc_med_change >= 0, "+", ""), round(proc_med_change, 1), " (", ifelse(proc_med_pct >= 0, "+", ""), proc_med_pct, "%)"),
+    paste0(ifelse(!is.na(law_p1_sla_current) && !is.na(law_p1_sla_last), 
+                  paste0(ifelse(law_p1_sla_current - law_p1_sla_last >= 0, "+", ""), 
+                         round(law_p1_sla_current - law_p1_sla_last, 1), "%"), "—")),
+    paste0(ifelse(!is.na(law_p2_sla_current) && !is.na(law_p2_sla_last), 
+                  paste0(ifelse(law_p2_sla_current - law_p2_sla_last >= 0, "+", ""), 
+                         round(law_p2_sla_current - law_p2_sla_last, 1), "%"), "—")),
+    paste0(ifelse(!is.na(fire_ems_64_sla_current) && !is.na(fire_ems_64_sla_last), 
+                  paste0(ifelse(fire_ems_64_sla_current - fire_ems_64_sla_last >= 0, "+", ""), 
+                         round(fire_ems_64_sla_current - fire_ems_64_sla_last, 1), "%"), "—")),
+    paste0(ifelse(!is.na(fire_ems_106_sla_current) && !is.na(fire_ems_106_sla_last), 
+        paste0(ifelse(fire_ems_106_sla_current - fire_ems_106_sla_last >= 0, "+", ""), 
+          round(fire_ems_106_sla_current - fire_ems_106_sla_last, 1), "%"), "—"))
+  ),
+  Status = c(
+    trend_indicator(event_volume_pct, threshold_good = 0, threshold_warning = 5, lower_is_better = FALSE),
+    trend_indicator(is_mean_pct, threshold_good = 0, threshold_warning = 5, lower_is_better = TRUE),
+    trend_indicator(is_med_pct, threshold_good = 0, threshold_warning = 5, lower_is_better = TRUE),
+    trend_indicator(dqs_mean_pct, threshold_good = 0, threshold_warning = 5, lower_is_better = TRUE),
+    trend_indicator(dqs_med_pct, threshold_good = 0, threshold_warning = 5, lower_is_better = TRUE),
+    trend_indicator(phone_mean_pct, threshold_good = 0, threshold_warning = 5, lower_is_better = TRUE),
+    trend_indicator(phone_med_pct, threshold_good = 0, threshold_warning = 5, lower_is_better = TRUE),
+    trend_indicator(proc_mean_pct, threshold_good = 0, threshold_warning = 5, lower_is_better = TRUE),
+    trend_indicator(proc_med_pct, threshold_good = 0, threshold_warning = 5, lower_is_better = TRUE),
+    law_p1_status,
+    law_p2_status,
+    fire_ems_64_status,
+    fire_ems_106_status,
+    phone_status_15,
+    phone_status_20
   )
 )
+
+to_ft(
+  kpi_summary,
+  caption = paste0("Weekly KPI Summary - Week ", WEEK_NUMBER, " vs Week ", LAST_WEEK_NUMBER),
+  header_map = list(
+    Metric = "Key Performance Indicator",
+    Current_Week = "This Week",
+    Prior_Week = "Last Week",
+    Change = "Change (Δ%)",
+    Status = "Status"
+  ),
+  digits = 
+)
+
+# Store phone summary metrics for use in executive insigths chunk
+PHONE_PCT_15_CURRENT <- ifelse(!is.null(phone_current_metrics), round(phone_current_metrics$pct15, 1), NA)
+PHONE_PCT_20_CURRENT <- ifelse(!is.null(phone_current_metrics), round(phone_current_metrics$pct20, 1), NA)
+PHONE_PCT_15_LAST <- ifelse(!is.null(phone_last_metrics), round(phone_last_metrics$pct15, 1), NA)
+PHONE_PCT_20_LAST <- ifelse(!is.null(phone_last_metrics), round(phone_last_metrics$pct20, 1), NA)
+PHONE_PCT_15_ROLLING <- ifelse(!is.na(phone_rolling_prior4), round(phone_rolling_prior4, 1), NA)
+PHONE_PCT_20_ROLLING <- ifelse(!is.na(phone_rolling_prior4_20), round(phone_rolling_prior4_20, 1), NA)
 ```
+
+**Status Legend** ✓ = Meets Target | ⚠ = Warning | ✗ = Below Target | — = Not Applicable
+
+### Key Insights
+
+```{r}
+#| label: executive-insights
+#| echo: false
+#| results: asis
+
+insights <- list()
+
+# Call volume insight
+if (abs(call_volume_pct) > 5) {
+  direction <- ifelse(call_volume_change > 0, "increased", "decreased")
+  insights <- append(insights, paste0("**Call Volume** Total calls ", direction, " by ", abs(call_volume_change), " (", abs(call_volume_pct), "%) compared to last week."))
+}
+
+# Response time insights
+if (abs(mean_dqs_pct) > 10) {
+  direction <- ifelse(mean_dqs_change > 0, "increased", "decreased")
+  insights <- append(insights, paste0("**Mean Time to Dispatch** has ", direction, " by ", abs(round(mean_dqs_change, 1)), " seconds (", abs(round(mean_dqs_pct, 1)), "%)."))
+}
+
+# SLA compliance insights
+sla_issues <- c()
+if (!is.na(law_p1_sla_current) && law_p1_sla_current < 90) {
+  sla_issues <- append(sla_issues, paste0("LAW P1 SLA compliance is below target at ", law_p1_sla_current, "% (target >= 90%)."))
+}
+if (!is.na(law_p2_sla_current) && law_p2_sla_current < 85) {
+  sla_issues <- append(sla_issues, paste0("LAW P2 SLA compliance is below target at ", law_p2_sla_current, "% (target >= 85%)."))
+}
+if (!is.na(fire_ems_64_sla_current) && fire_ems_64_sla_current < 90) {
+  sla_issues <- append(sla_issues, paste0("FIRE/EMS SLA (<=64s) compliance is below target at ", fire_ems_64_sla_current, "% (target >= 90%)."))
+}
+
+if (length(sla_issues) > 0) {
+  insights <- append(insights, paste("**SLA Compliance Issues:**", paste(sla_issues, collapse = " ")))
+}
+
+# Phone answer time insights
+if (median_phone_current > 120 && phone_pct > 5) {
+  insights <- append(insights, paste0("**Phone Answer Time** Median phone answer time is ", median_phone_current, " seconds, which is above the target of 120 seconds."))
+}
+
+# 9-1-1 phone standards integration (current, prior, rolling baseline)
+if (!is.na(PHONE_PCT_15_CURRENT)) {
+  status15 <- ifelse(PHONE_PCT_15_CURRENT >= 90, "met", ifelse(PHONE_PCT_15_CURRENT >= 85, "near", "below"))
+  status20 <- ifelse(PHONE_PCT_20_CURRENT >= 95, "met", ifelse(PHONE_PCT_20_CURRENT >= 90, "near", "below"))
+  insights <- append(insights,
+    paste0("**9-1-1 Answer Standards**: 15s ", status15, " (", PHONE_PCT_15_CURRENT, "%), 20s ", status20, " (", PHONE_PCT_20_CURRENT, "%)."))
+  if (!is.na(PHONE_PCT_15_LAST)) {
+    delta15 <- round(PHONE_PCT_15_CURRENT - PHONE_PCT_15_LAST,1)
+    delta20 <- round(PHONE_PCT_20_CURRENT - PHONE_PCT_20_LAST,1)
+    dir15 <- ifelse(delta15>0,"improved", ifelse(delta15<0,"declined","held steady"))
+    dir20 <- ifelse(delta20>0,"improved", ifelse(delta20<0,"declined","held steady"))
+    insights <- append(insights,
+      paste0("**Week-over-Week 9-1-1**: 15s ", dir15, " (", ifelse(delta15>0,"+",""), delta15, " pts), 20s ", dir20, " (", ifelse(delta20>0,"+",""), delta20, " pts)."))
+  }
+  if (!is.na(PHONE_PCT_15_ROLLING)) {
+    diff_roll15 <- round(PHONE_PCT_15_CURRENT - PHONE_PCT_15_ROLLING,1)
+    diff_roll20 <- round(PHONE_PCT_20_CURRENT - PHONE_PCT_20_ROLLING,1)
+    insights <- append(insights,
+      paste0("**Relative to Prior 4 Weeks**: 15s ", ifelse(diff_roll15>=0,"above","below"), " baseline by ", abs(diff_roll15), " pts; 20s ", ifelse(diff_roll20>=0,"above","below"), " baseline by ", abs(diff_roll20), " pts."))
+  }
+}
+
+# Output insights
+if (length(insights) > 0) {
+  cat("\n")
+  for (i in seq_along(insights)) {
+    cat(paste0(i, ". ", insights[[i]], "\n\n"))
+  }
+} else {
+  cat("\nOperational performance remains stable with no significant week-over-week changes.\n")
+}
+```
+
+## Data Cleaning
+
+In order to have a consistent and accurate dataset for analysis, we performed several data cleaning steps on the raw CAD and phone data. The first step is to look for missing values in the datasets, then ameliorate them apprpriately.
+
+```{r}
+#| label: missing-values-plot
+#| echo: false
+#| warning: false
+#| fig-cap: "Prevalence of missing values. Only columns with missing data are shown."
+
+## Count columns with missing values.
+missing_event_cols_count <- sum(colSums(is.na(df_event)) > 0)
+missing_phone_cols_count <- sum(colSums(is.na(df_phone)) > 0)
+
+# Get named vectors of missing counts per columns
+missing_event_counts <- colSums(is.na(df_event))
+missing_phone_counts <- colSums(is.na(df_phone))
+
+# Optionally, create tibbles for easy use.
+missing_event_summary <- tibble(
+  column = names(missing_event_counts),
+  missing_count = missing_event_counts
+) %>% filter(missing_count > 0)
+
+missing_phone_summary <- tibble(
+  column = names(missing_phone_counts),
+  missing_count = missing_phone_counts
+) %>% filter(missing_count > 0)
+
+# Find the columns with the largest number of missing values for each dataset
+max_miss_event_col <- names(missing_event_counts[which.max(missing_event_counts)])
+max_miss_phone_col <- names(missing_phone_counts[which.max(missing_phone_counts)])
+
+# Calculate percentage of calls without a missing incident_start_time
+event_start_missing_count <- missing_event_counts["incident_start_time"]
+event_start_missing_pct <- round((event_start_missing_count / nrow(df_event)) * 100, 1)
+
+# Create the missing values plot using ggplot2
+missing_event_plot <- inspect_na(df_event) |>
+  dplyr::filter(cnt > 0) |>
+  show_plot()
+
+# Optional: adjust the theme if the plot supports it
+if (inherits(missing_event_plot, "ggplot")) {
+  missing_event_plot <- missing_event_plot +
+    theme(
+      axis.text.x = element_text(angle = 45, hjust = 1, size = 9),
+      axis.text.y = element_text(size = 9)
+    )
+}
+
+# Display the plot
+print(missing_event_plot)
+```
+
+With this plot, if we've left any values out of the *incident_start_time* column, we can see how many calls are missing this information. In this case, `r event_start_missing_count` calls are missing the incident start time, which is `r event_start_missing_pct`% of all calls for the week. This is a critical piece of information for our analyses, so we will need to address this in our data cleaning steps. If there were any values missing, we would have to determine if they were cancelled, if they were mutual aid calls that arrived without a phone call, or if they were simply missing due to a data entry error.
+
+## Exploratory Analysis
+
+Our first analyses break down different factor elements to see what we have in the CAD events dataset. Since this data would come from your CAD system, the event counts may not correlate to the phone counts, but they should be similar. We will look at the distribution of calls by agency, priority, and day of week.
+
+### Phone Summary
+
