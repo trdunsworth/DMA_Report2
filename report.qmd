@@ -1405,3 +1405,31 @@ Our first analyses break down different factor elements to see what we have in t
 
 ### Phone Summary
 
+```{r}
+#| label: phone-data-summary
+#| echo: false
+#| message: false
+#| warning: false
+
+if (!is.null(current_week_phone)) {
+  # Parse datetime column
+  current_week_phone <- current_week_phone %>% mutate(hour_start = mdy_hm(hour_start))
+
+  # Calculate call totals
+  total_phone_calls <- sum(current_week_phone$total_calls, na.rm = TRUE)
+
+  # Calculate abandoned calls
+  total_911_abandoned <- sum(current_week_phone$nine_one_one_abandoned, na.rm = TRUE)
+  total_admin_abandoned <- sum(current_week_phone$non_emergency_calls_abandoned, na.rm = TRUE)
+  total_sms_abandoned <- sum(current_week_phone$sms_rtt_calls_abandoned, na.rm = TRUE)
+  total_abandoned <- total_911_abandoned + total_admin_abandoned + total_sms_abandoned
+
+  # Calculate answered calls
+  answered_911_calls <- sum(current_week_phone$nine_one_one_calls_received, na.rm = TRUE)
+  answered_admin_calls <- sum(current_week_phone$non_emergency_calls_received, na.rm = TRUE)
+  answered_sms_calls <- sum(current_week_phone$sms_rtt_calls_received, na.rm = TRUE)
+  total_answered <- answered_911_calls + answered_admin_calls + answered_sms_calls
+
+  
+}
+```
